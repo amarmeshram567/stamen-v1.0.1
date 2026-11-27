@@ -1,0 +1,12 @@
+import { fileURLToPath, URL } from "node:url";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: {
+    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+  },
+  // three.js alone is most of the bundle; one chunk of about 900 kB is expected
+  build: { chunkSizeWarningLimit: 1000 },
+});

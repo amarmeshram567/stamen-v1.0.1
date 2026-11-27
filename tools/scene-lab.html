@@ -1,0 +1,56 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>scene lab</title>
+    <style>html, body { margin: 0; background: #000; } canvas { display: block; width: 100vw; height: 100vh; }</style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script type="module">
+      // The bouquet in its room at one moment: ?bloom ?hours ?scatter ?cam=x,y,z ?look=x,y,z. Not shipped.
+      import * as THREE from "three";
+      import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+      import { Bouquet } from "/src/lib/stamen/bouquet.ts";
+      import { makeRoom, makeBackdrop } from "/src/lib/stamen/room.ts";
+      import { petalSun } from "/src/lib/stamen/petal.ts";
+      const q = new URLSearchParams(location.search);
+      const num = (k, d) => (q.has(k) ? +q.get(k) : d);
+      const vec = (k, d) => (q.has(k) ? q.get(k).split(",").map(Number) : d);
+      const canvas = document.getElementById("c");
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(1.5);
+      renderer.setSize(innerWidth, innerHeight, false);
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      const scene = new THREE.Scene();
+      const pm = new THREE.PMREMGenerator(renderer);
+      scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = num("env", 0.35);
+      const backdrop = makeBackdrop();
+      scene.add(backdrop.mesh);
+      const room = makeRoom(1);
+      scene.add(room.group);
+      const camera = new THREE.PerspectiveCamera(num("fov", 30), innerWidth / innerHeight, 0.02, 40);
+      const c = vec("cam", [0, 0.28, 2.6]);
+      const l = vec("look", [0, 0.18, 0]);
+      camera.position.set(...c);
+      camera.lookAt(...l);
+      camera.updateMatrixWorld();
+      const b = new Bouquet(1);
+      scene.add(b.group);
+      b.build({ stems: { peony: 3, rose: 3, ranunculus: 4, tulip: 3, anemone: 3, cosmos: 3 }, eucalyptus: 5, tone: num("tone", 0.3), radius: 0.3 }, num("seed", 4));
+      const info = room.setTime(num("hours", 10));
+      const world = new THREE.Matrix4();
+      b.update({ bloom: num("bloom", 0.6), scatter: num("scatter", 0), time: 0, world, toward: camera.position, wind: new THREE.Vector3(1, 0.1, 0), light: new THREE.Vector3(0.3, 0, 0.5), lean: num("lean", 0.5), breeze: 1 });
+      petalSun.dir.value.copy(room.sun.position).sub(room.sun.target.position).normalize().transformDirection(camera.matrixWorldInverse);
+      petalSun.color.value.copy(room.sun.color).multiplyScalar(room.sun.intensity * 0.4);
+      room.setOpacity(num("room", 1));
+      backdrop.uniforms.uAspect.value = innerWidth / innerHeight;
+      renderer.render(scene, camera);
+      window.__info = { up: info.up, sky: "#" + info.sky.getHexString() };
+      window.__ready = true;
+    </script>
+  </body>
+</html>

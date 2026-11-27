@@ -1,0 +1,73 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>flower lab</title>
+    <style>
+      html, body { margin: 0; background: #f3e6e4; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script type="module">
+      // A bench for the flowers: species in rows, bloom stages in columns. Not shipped.
+      import * as THREE from "three";
+      import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+      import { FlowerSet } from "/src/lib/stamen/flora.ts";
+      import { petalSun } from "/src/lib/stamen/petal.ts";
+      const q = new URLSearchParams(location.search);
+      const species = (q.get("species") || "peony,rose,ranunculus,tulip,anemone,cosmos").split(",");
+      const blooms = (q.get("blooms") || "0,0.25,0.5,0.75,1").split(",").map(Number);
+      const tilt = +(q.get("tilt") || 0.75);
+      const scale = +(q.get("scale") || 1.6);
+      const bg = q.get("bg") || "#f3e6e4";
+      const canvas = document.getElementById("c");
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(1.5);
+      renderer.setSize(innerWidth, innerHeight, false);
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.shadowMap.enabled = true;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(bg);
+      const pm = new THREE.PMREMGenerator(renderer);
+      scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.4;
+      const key = new THREE.DirectionalLight("#fff4ea", 1.5);
+      key.position.set(-2, 3, 3);
+      const sun = new THREE.DirectionalLight("#ffd9b0", +(q.get("sun") || 2.5));
+      sun.position.set(1.5, 1.5, -3);
+      scene.add(key, sun, new THREE.HemisphereLight("#fff0f4", "#c7a7a0", 0.35));
+      const cols = blooms.length;
+      const rows = species.length;
+      const gap = 0.36 * scale;
+      const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.01, 50);
+      camera.position.set(0, 0, Math.max(cols * gap * 1.05, rows * gap * 1.7) / (2 * Math.tan((14 * Math.PI) / 180)) * 0.62 + 0.4);
+      camera.lookAt(0, 0, 0);
+      camera.updateMatrixWorld();
+      const set = new FlowerSet(1, cols);
+      scene.add(set.group);
+      const specs = [];
+      species.forEach((id, r) => {
+        blooms.forEach((b, c) => {
+          const m = new THREE.Matrix4().compose(
+            new THREE.Vector3((c - (cols - 1) / 2) * gap, ((rows - 1) / 2 - r) * gap - 0.04, 0),
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, 0.3, 0)),
+            new THREE.Vector3(1, 1, 1),
+          );
+          specs.push({ species: id, head: m, size: scale, delay: 0, rate: 1, tone: +(q.get("tone") || 0), seed: 3 + r * 17 + c * 5, bloomAt: b });
+        });
+      });
+      set.place(specs);
+      // each flower its own bloom: delay so bloom 1 maps to its own stage
+      specs.forEach((s) => { s.delay = 1 - s.bloomAt; s.rate = 1; });
+      const world = new THREE.Matrix4();
+      set.pose(1, +(q.get("scatter") || 0), world, camera.position, new THREE.Vector3(1, 0.2, 0));
+      const v = new THREE.Vector3();
+      petalSun.dir.value.copy(v.copy(sun.position).normalize().transformDirection(camera.matrixWorldInverse));
+      petalSun.color.value.set("#ffd9b0").multiplyScalar(1.4);
+      renderer.render(scene, camera);
+      window.__ready = true;
+    </script>
+  </body>
+</html>
